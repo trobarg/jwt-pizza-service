@@ -70,6 +70,9 @@ jobs:
             metrics: {
               source: 'jwt-pizza-service-test',
             },
+            logging: {
+              source: 'jwt-pizza-service-test',
+            },
           };
           EOF
 
@@ -132,6 +135,9 @@ jobs:
         METRICS_ENDPOINT_URL: ${{ secrets.METRICS_ENDPOINT_URL }}
         METRICS_ACCOUNT_ID: ${{ secrets.METRICS_ACCOUNT_ID }}
         METRICS_API_KEY: ${{ secrets.METRICS_API_KEY }}
+        LOGGING_ENDPOINT_URL: ${{ secrets.LOGGING_ENDPOINT_URL }}
+        LOGGING_ACCOUNT_ID: ${{ secrets.LOGGING_ACCOUNT_ID }}
+        LOGGING_API_KEY: ${{ secrets.LOGGING_API_KEY }}
       run: |
         cat > config.js <<EOF
         module.exports = {
@@ -155,6 +161,12 @@ jobs:
             endpointUrl: '${METRICS_ENDPOINT_URL}',
             accountId: '${METRICS_ACCOUNT_ID}',
             apiKey: '${METRICS_API_KEY}',
+          },
+          logging: {
+            source: 'jwt-pizza-service',
+            endpointUrl: '${LOGGING_ENDPOINT_URL}',
+            accountId: '${LOGGING_ACCOUNT_ID}',
+            apiKey: '${LOGGING_API_KEY}',
           },
         };
         EOF

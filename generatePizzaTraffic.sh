@@ -1,5 +1,5 @@
 #!/bin/bash
-# Simulates traffic against the pizza service so every Grafana metric has nonzero data.
+# Simulates traffic against the pizza service so every Grafana metric and log type has data.
 # Assumes the database was populated with generatePizzaData.sh (d@jwt.com, f@jwt.com, franchise 1, store 1, menu item 1).
 
 if [ -z "$1" ]; then
@@ -78,6 +78,14 @@ while true; do
   sleep 5
   echo "Logging out hungry diner..." $(logout "$token")
   sleep 295
+done &
+
+# A diner asks for a nonsense page of orders every 45 seconds (unhandled exception: invalid SQL LIMIT)
+while true; do
+  token=$(login "d@jwt.com" "diner")
+  echo "Requesting a bad order page..." $(status "$host/api/order?page=oops" -H "Authorization: Bearer $token")
+  logout "$token" > /dev/null
+  sleep 45
 done &
 
 wait
