@@ -90,6 +90,36 @@ test('get orders', async () => {
   expect(res.body.orders[0].items).toEqual([expect.objectContaining({ menuId: menuItem.id, price: menuItem.price })]);
 });
 
+test('admin toggles chaos', async () => {
+  const on = await request(app).put('/api/order/chaos/true').set(auth(admin.token));
+  expect(on.status).toBe(200);
+  expect(on.body).toEqual({ chaos: true });
+
+  const off = await request(app).put('/api/order/chaos/false').set(auth(admin.token));
+  expect(off.body).toEqual({ chaos: false });
+});
+
+test('diner cannot toggle chaos', async () => {
+  const res = await request(app).put('/api/order/chaos/true').set(auth(diner.token));
+  expect(res.status).toBe(200);
+  expect(res.body).toEqual({ chaos: false });
+});
+
+test('chaos fails orders', async () => {
+  const fetchMock = mockFactory(true, { reportUrl: 'http://factory/report', jwt: 'a.b.c' });
+  jest.spyOn(Math, 'random').mockReturnValue(0);
+  await request(app).put('/api/order/chaos/true').set(auth(admin.token));
+  try {
+    const res = await request(app).post('/api/order').set(auth(diner.token)).send(orderFor());
+    expect(res.status).toBe(500);
+    expect(res.body.message).toBe('Chaos monkey');
+    // Logging may also call fetch, so only check that the factory was never reached.
+    expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/api/order'))).toHaveLength(0);
+  } finally {
+    await request(app).put('/api/order/chaos/false').set(auth(admin.token));
+  }
+});
+
 test('get orders unauthenticated', async () => {
   const res = await request(app).get('/api/order');
   expect(res.status).toBe(401);
