@@ -32,7 +32,7 @@ apiRouter.use('/docs', (req, res) => {
   res.json({
     version: version.version,
     endpoints: [...authRouter.docs, ...userRouter.docs, ...orderRouter.docs, ...franchiseRouter.docs],
-    config: { factory: config.factory.url, db: config.db.connection.host },
+    config: { factory: config.factory.url },
   });
 });
 
@@ -52,7 +52,9 @@ app.use('*', (req, res) => {
 // Default error handler for all exceptions and errors.
 app.use((err, req, res, next) => {
   logger.exceptionLogger(err);
-  res.status(err.statusCode ?? 500).json({ message: err.message, stack: err.stack });
+  // Return only the message. The stack is kept in the logs (exceptionLogger above)
+  // but never sent to the client, so it can't leak server paths or code structure.
+  res.status(err.statusCode ?? 500).json({ message: err.message });
   next();
 });
 
