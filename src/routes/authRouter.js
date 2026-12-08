@@ -1,10 +1,27 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
+const rateLimit = require('express-rate-limit');
 const config = require('../config.js');
 const { asyncHandler } = require('../endpointHelper.js');
 const { DB, Role } = require('../database/database.js');
 
 const authRouter = express.Router();
+
+// Throttle brute-force password guessing. Keyed by the login email and counting
+// only FAILED attempts (skipSuccessfulRequests), so normal logins and the traffic
+// generator are unaffected while repeated wrong-password tries against one account
+// are blocked. Keyed by email rather than IP so it works behind the load balancer.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  validate: false,
+  keyGenerator: (req) => (req.body && req.body.email ? String(req.body.email).toLowerCase() : 'anonymous'),
+  handler: (req, res) => res.status(429).json({ message: 'too many login attempts, please try again later' }),
+  skip: () => process.env.NODE_ENV === 'test',
+});
 
 authRouter.docs = [
   {
@@ -72,6 +89,7 @@ authRouter.post(
 // login
 authRouter.put(
   '/',
+  loginLimiter,
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
     const user = await DB.getUser(email, password);

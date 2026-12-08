@@ -73,7 +73,7 @@ test('create order factory failure', async () => {
 test('create order with unknown menu item', async () => {
   const fetchMock = mockFactory(true, {});
   const res = await request(app).post('/api/order').set(auth(diner.token)).send(orderFor({ id: 999999999, title: 'ghost', price: 1 }));
-  expect(res.status).toBe(500);
+  expect(res.status).toBe(400);
   expect(fetchMock).not.toHaveBeenCalled();
 });
 

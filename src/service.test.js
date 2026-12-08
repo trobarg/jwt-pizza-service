@@ -12,7 +12,9 @@ test('docs', async () => {
   expect(res.status).toBe(200);
   expect(res.body.version).toBe(version.version);
   expect(res.body.endpoints.length).toBeGreaterThan(0);
-  expect(res.body.config).toEqual({ factory: expect.any(String), db: expect.any(String) });
+  // The DB host must not be exposed in the public docs response.
+  expect(res.body.config).toEqual({ factory: expect.any(String) });
+  expect(res.body.config.db).toBeUndefined();
 });
 
 test('unknown endpoint', async () => {

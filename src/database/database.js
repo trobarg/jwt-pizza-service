@@ -209,11 +209,19 @@ class DB {
     try {
       const orderResult = await this.query(connection, `INSERT INTO dinerOrder (dinerId, franchiseId, storeId, date) VALUES (?, ?, ?, now())`, [user.id, order.franchiseId, order.storeId]);
       const orderId = orderResult.insertId;
+      const pricedItems = [];
       for (const item of order.items) {
-        const menuId = await this.getID(connection, 'id', item.menuId, 'menu');
-        await this.query(connection, `INSERT INTO orderItem (orderId, menuId, description, price) VALUES (?, ?, ?, ?)`, [orderId, menuId, item.description, item.price]);
+        // Never trust the price sent by the client. Look up the authoritative price
+        // from the menu by id, and reject any item that isn't on the menu.
+        const menuRows = await this.query(connection, `SELECT id, price FROM menu WHERE id=?`, [item.menuId]);
+        if (menuRows.length === 0) {
+          throw new StatusCodeError(`unknown menu item: ${item.menuId}`, 400);
+        }
+        const { id: menuId, price } = menuRows[0];
+        await this.query(connection, `INSERT INTO orderItem (orderId, menuId, description, price) VALUES (?, ?, ?, ?)`, [orderId, menuId, item.description, price]);
+        pricedItems.push({ ...item, menuId, price });
       }
-      return { ...order, id: orderId };
+      return { ...order, items: pricedItems, id: orderId };
     } finally {
       connection.end();
     }
