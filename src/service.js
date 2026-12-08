@@ -1,4 +1,5 @@
 const express = require('express');
+const helmet = require('helmet');
 const { authRouter, setAuthUser } = require('./routes/authRouter.js');
 const orderRouter = require('./routes/orderRouter.js');
 const franchiseRouter = require('./routes/franchiseRouter.js');
@@ -9,15 +10,36 @@ const metrics = require('./metrics.js');
 const logger = require('./logger.js');
 
 const app = express();
+// Security headers. CSP and the cross-origin isolation policies are disabled because
+// this is a JSON API consumed cross-origin by the separate frontend; the remaining
+// headers (nosniff, frameguard, HSTS, etc.) are safe and add defense in depth.
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+    crossOriginResourcePolicy: false,
+    crossOriginEmbedderPolicy: false,
+  })
+);
 app.use(express.json());
 app.use(metrics.requestTracker);
 app.use(logger.httpLogger);
 app.use(setAuthUser);
+// Only reflect the Origin (and allow credentials) for known front-ends, instead of
+// echoing any origin. This stops arbitrary sites from making credentialed requests.
+const allowedOrigins = new Set([
+  'https://pizza.trobarg329.click',
+  'http://localhost:5173',
+  'http://localhost:3000',
+]);
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', req.headers.origin || '*');
+  const origin = req.headers.origin;
+  if (origin && allowedOrigins.has(origin)) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+  }
+  res.setHeader('Vary', 'Origin');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Allow-Credentials', 'true');
   next();
 });
 

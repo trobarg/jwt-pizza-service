@@ -109,7 +109,9 @@ authRouter.delete(
 );
 
 async function setAuth(user) {
-  const token = jwt.sign(user, config.jwtSecret);
+  // Expire tokens so a leaked/stolen token can't be used indefinitely. 1h balances
+  // security against forcing frequent re-logins; logout still revokes immediately.
+  const token = jwt.sign(user, config.jwtSecret, { expiresIn: '1h' });
   await DB.loginUser(user.id, token);
   return token;
 }

@@ -23,7 +23,14 @@ test('unknown endpoint', async () => {
   expect(res.body.message).toBe('unknown endpoint');
 });
 
-test('cors headers', async () => {
-  const res = await request(app).get('/').set('Origin', 'http://example.com');
-  expect(res.headers['access-control-allow-origin']).toBe('http://example.com');
+test('cors reflects an allowed origin', async () => {
+  const res = await request(app).get('/').set('Origin', 'https://pizza.trobarg329.click');
+  expect(res.headers['access-control-allow-origin']).toBe('https://pizza.trobarg329.click');
+  expect(res.headers['access-control-allow-credentials']).toBe('true');
+});
+
+test('cors does not reflect a disallowed origin', async () => {
+  const res = await request(app).get('/').set('Origin', 'http://evil.example.com');
+  expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  expect(res.headers['access-control-allow-credentials']).toBeUndefined();
 });
