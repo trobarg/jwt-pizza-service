@@ -40,6 +40,18 @@ test('login bad password', async () => {
   expect(loginRes.body.message).toBe('unknown user');
 });
 
+test('login with empty password is rejected (no auth bypass)', async () => {
+  const loginRes = await request(app).put('/api/auth').send({ email: testUser.email, password: '' });
+  expect(loginRes.status).toBe(400);
+  expect(loginRes.body.token).toBeUndefined();
+});
+
+test('login with missing password is rejected (no auth bypass)', async () => {
+  const loginRes = await request(app).put('/api/auth').send({ email: testUser.email });
+  expect(loginRes.status).toBe(400);
+  expect(loginRes.body.token).toBeUndefined();
+});
+
 test('logout', async () => {
   const user = await registerUser();
   const logoutRes = await request(app).delete('/api/auth').set(auth(user.token));

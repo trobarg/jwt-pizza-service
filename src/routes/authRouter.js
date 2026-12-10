@@ -2,7 +2,7 @@ const express = require('express');
 const jwt = require('jsonwebtoken');
 const rateLimit = require('express-rate-limit');
 const config = require('../config.js');
-const { asyncHandler } = require('../endpointHelper.js');
+const { asyncHandler, StatusCodeError } = require('../endpointHelper.js');
 const { DB, Role } = require('../database/database.js');
 
 const authRouter = express.Router();
@@ -92,6 +92,11 @@ authRouter.put(
   loginLimiter,
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
+    // Reject missing/empty credentials up front so an empty password can never
+    // reach (and bypass) the credential check in the database layer.
+    if (!email || !password) {
+      throw new StatusCodeError('email and password are required', 400);
+    }
     const user = await DB.getUser(email, password);
     const auth = await setAuth(user);
     res.json({ user: user, token: auth });

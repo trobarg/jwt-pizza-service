@@ -61,7 +61,10 @@ class DB {
     try {
       const userResult = await this.query(connection, `SELECT * FROM user WHERE email=?`, [email]);
       const user = userResult[0];
-      if (!user || (password && !(await bcrypt.compare(password, user.password)))) {
+      // Always verify the password. Using `password || ''` ensures an empty or
+      // missing password is compared (and fails) rather than skipping the check,
+      // and avoids passing undefined into bcrypt.compare.
+      if (!user || !(await bcrypt.compare(password || '', user.password))) {
         throw new StatusCodeError('unknown user', 404);
       }
 
@@ -96,12 +99,18 @@ class DB {
       if (params.length > 0) {
         await this.query(connection, `UPDATE user SET ${params.join(', ')} WHERE id=?`, [...values, userId]);
       }
-      // Look the user up by id so a partial update (e.g. name only) still finds them.
-      const [updated] = await this.query(connection, `SELECT email FROM user WHERE id=?`, [userId]);
+      // Re-read the updated user by id. This is an internal lookup, not
+      // authentication, so it must NOT go through getUser() (which now requires
+      // a valid password). Fetch the row and roles directly instead.
+      const [updated] = await this.query(connection, `SELECT * FROM user WHERE id=?`, [userId]);
       if (!updated) {
         throw new StatusCodeError('unknown user', 404);
       }
-      return this.getUser(updated.email);
+      const roleResult = await this.query(connection, `SELECT * FROM userRole WHERE userId=?`, [updated.id]);
+      const roles = roleResult.map((r) => {
+        return { objectId: r.objectId || undefined, role: r.role };
+      });
+      return { ...updated, roles: roles, password: undefined };
     } finally {
       connection.end();
     }
